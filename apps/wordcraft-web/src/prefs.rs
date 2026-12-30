@@ -7,7 +7,7 @@ use wordcraft_ui_egui::prefs::Prefs;
 
 /// Opens the settings store over the browser's `localStorage`. Changes are written at once on the
 /// next tick: a reload or closed tab never runs exit code.
-#[cfg(target_arch = "wasm32")]
+#[cfg(all(target_arch = "wasm32", not(feature = "snoopi")))]
 pub fn open() -> (SharedSettings<Prefs>, craft::settings::LoadReport) {
     use std::sync::Arc;
     use std::time::Duration;

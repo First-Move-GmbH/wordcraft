@@ -9,6 +9,8 @@ description = "WordCraft fonts: font database (bundled OFL + system), metrics, g
 workspace = true
 
 [features]
+# Sealed web editor (SNOOPI.md).
+snoopi = []
 # Opt-in test harness support; enabling this alone never changes the application database.
 test-support = []
 

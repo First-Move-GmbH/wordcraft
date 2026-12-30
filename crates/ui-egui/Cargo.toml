@@ -8,6 +8,10 @@ description = "WordCraft egui front end (Word-style ribbon UI); swappable: nothi
 [lints]
 workspace = true
 
+[features]
+# Sealed web editor (SNOOPI.md).
+snoopi = ["wordcraft-engine/snoopi", "wordcraft-fonts/snoopi"]
+
 [dependencies]
 # The craft libraries through their one facade (`craft::ui`, `craft::i18n`, `craft::window`, `craft::update`, ...),
 # at the workspace's one craft-libs pin.

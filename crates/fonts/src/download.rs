@@ -12,7 +12,7 @@
 //! new entry there.
 
 /// The list: `{"downloads": [{"family", "publisher", "url", "restricted"?, "note"?}]}`.
-const LIST: &str = include_str!("font_downloads.json");
+const LIST: &str = if cfg!(feature = "snoopi") { r#"{"downloads": []}"# } else { include_str!("font_downloads.json") };
 
 /// Most entries read from the list.
 const MAX_DOWNLOADS: usize = 1024;

@@ -3,11 +3,12 @@
 //! build.rs from contributors/contributors.json; nothing is
 //! read at run time.
 
+#[cfg(not(feature = "snoopi"))]
 use std::borrow::Cow;
 
-use craft::ui::patterns::form_dialogs::{
-    AboutInfo, AboutLayout, AboutLink, AboutTab, Contributor as ContributorCredit, Credits, HostedAbout, ModelCredit,
-};
+#[cfg(not(feature = "snoopi"))]
+use craft::ui::patterns::form_dialogs::AboutLink;
+use craft::ui::patterns::form_dialogs::{AboutInfo, AboutLayout, AboutTab, Contributor as ContributorCredit, Credits, HostedAbout, ModelCredit};
 
 use crate::language_packs::language_data_tab;
 
@@ -46,11 +47,14 @@ pub fn credits() -> Credits {
         .iter()
         .map(|c| {
             let mut credit = ContributorCredit::new(c.login)
-                .profile(Cow::Owned(format!("https://github.com/{}", c.login)))
                 .counts(c.prs, c.commits)
                 .lines(c.lines_added, c.lines_deleted)
                 .binary(c.binary_added, c.binary_deleted)
                 .active(c.first_commit, c.last_commit);
+            #[cfg(not(feature = "snoopi"))]
+            {
+                credit = credit.profile(Cow::Owned(format!("https://github.com/{}", c.login)));
+            }
             if let Some(name) = c.display_name {
                 credit = credit.display_name(name);
             }
@@ -101,24 +105,30 @@ fn about_text(identity: crate::os_window::LaunchIdentity, commit: Option<&str>) 
 
 fn about_info_for(identity: crate::os_window::LaunchIdentity, commit: Option<&str>) -> AboutInfo {
     let (name, blurb, version) = about_text(identity, commit);
-    if identity == crate::os_window::LaunchIdentity::NightlyV1 {
-        return AboutInfo::new(name, blurb, version)
+    #[cfg(feature = "snoopi")]
+    return AboutInfo::new(name, blurb, version)
+        .built_with(tl!("MIT OR Apache-2.0. Copyright (c) 2026 ArtCraft Team and the WordCraft contributors.").to_string());
+    #[cfg(not(feature = "snoopi"))]
+    {
+        if identity == crate::os_window::LaunchIdentity::NightlyV1 {
+            return AboutInfo::new(name, blurb, version)
+                .links([
+                    AboutLink::new("getartcraft.com/apps/wordcraft".to_string(), "https://getartcraft.com/apps/wordcraft"),
+                    AboutLink::new("Join us on Discord: discord.gg/artcraft".to_string(), "https://discord.gg/artcraft"),
+                    AboutLink::new("Source code: github.com/storytold/wordcraft".to_string(), "https://github.com/storytold/wordcraft"),
+                    // Opens only after a click; nothing is collected or sent automatically.
+                    AboutLink::new("Report a problem".to_string(), "https://github.com/storytold/wordcraft/issues"),
+                ])
+                .built_with("MIT OR Apache-2.0. Copyright (c) 2026 ArtCraft Team and the WordCraft contributors.".to_string());
+        }
+        AboutInfo::new(name, blurb, version)
             .links([
-                AboutLink::new("getartcraft.com/apps/wordcraft".to_string(), "https://getartcraft.com/apps/wordcraft"),
-                AboutLink::new("Join us on Discord: discord.gg/artcraft".to_string(), "https://discord.gg/artcraft"),
-                AboutLink::new("Source code: github.com/storytold/wordcraft".to_string(), "https://github.com/storytold/wordcraft"),
-                // Opens only after a click; nothing is collected or sent automatically.
-                AboutLink::new("Report a problem".to_string(), "https://github.com/storytold/wordcraft/issues"),
+                AboutLink::new(tl!("getartcraft.com/apps/wordcraft").to_string(), "https://getartcraft.com/apps/wordcraft"),
+                AboutLink::new(tl!("Join us on Discord: discord.gg/artcraft").to_string(), "https://discord.gg/artcraft"),
+                AboutLink::new(tl!("Source code: github.com/storytold/wordcraft").to_string(), "https://github.com/storytold/wordcraft"),
             ])
-            .built_with("MIT OR Apache-2.0. Copyright (c) 2026 ArtCraft Team and the WordCraft contributors.".to_string());
+            .built_with(tl!("MIT OR Apache-2.0. Copyright (c) 2026 ArtCraft Team and the WordCraft contributors.").to_string())
     }
-    AboutInfo::new(name, blurb, version)
-        .links([
-            AboutLink::new(tl!("getartcraft.com/apps/wordcraft").to_string(), "https://getartcraft.com/apps/wordcraft"),
-            AboutLink::new(tl!("Join us on Discord: discord.gg/artcraft").to_string(), "https://discord.gg/artcraft"),
-            AboutLink::new(tl!("Source code: github.com/storytold/wordcraft").to_string(), "https://github.com/storytold/wordcraft"),
-        ])
-        .built_with(tl!("MIT OR Apache-2.0. Copyright (c) 2026 ArtCraft Team and the WordCraft contributors.").to_string())
 }
 
 /// The About dialog opened on `tab`, with the Language data tab after Models (`AboutTab::App(0)`). The name

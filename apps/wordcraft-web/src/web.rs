@@ -2,6 +2,7 @@
 //! unsaved-changes guard and the eframe web runner.
 
 use std::cell::{Cell, RefCell};
+#[cfg(not(feature = "snoopi"))]
 use std::collections::BTreeSet;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -24,10 +25,12 @@ use wordcraft_ui_egui::{Services, WordApp};
 
 use crate::copy_formats::{Copy, Writes};
 
+#[cfg(not(feature = "snoopi"))]
 mod font_store;
+#[cfg(not(feature = "snoopi"))]
 mod local_font_status;
 const CANVAS_ID: &str = "wordcraft_canvas";
-const LOADING_ID: &str = "wordcraft_loading";
+pub(crate) const LOADING_ID: &str = "wordcraft_loading";
 
 pub fn start() {
     eframe::WebLogger::init(log::LevelFilter::Info).ok();
@@ -46,6 +49,11 @@ pub fn start() {
         // in instead: it runs WordCraft in its own document and talks over DOM `CustomEvent`s
         // on the canvas (`host`). The host guards leaving the page, so this one doesn't.
         let bridge = crate::host::Bridge::detect(&canvas);
+        // Without a host page there is nothing to edit and nowhere to save.
+        #[cfg(feature = "snoopi")]
+        if !crate::snoopi::seal(bridge.is_some(), &document) {
+            return;
+        }
         let app_bridge = bridge.clone();
         let dirty = Rc::new(Cell::new(false));
         let mut options = eframe::WebOptions::default();
@@ -64,6 +72,7 @@ pub fn start() {
                     }
                     let ctx = cc.egui_ctx.clone();
                     // Fonts the user added on an earlier visit (#582); the app notices them arrive.
+                    #[cfg(not(feature = "snoopi"))]
                     font_store::load_all(ctx.clone());
 
                     // The clipboard: the browser's paste event feeds it; a late paste (a picture read
@@ -83,7 +92,10 @@ pub fn start() {
                     let region = wordcraft_ui_egui::i18n::system_region();
 
                     // The stored interface language picks the fonts' script coverage, so the settings open first.
+                    #[cfg(not(feature = "snoopi"))]
                     let (settings, report) = crate::prefs::open();
+                    #[cfg(feature = "snoopi")]
+                    let (settings, report) = crate::snoopi::settings();
                     if report.has_problems() {
                         log::warn!("preferences: {report:?}");
                     }
@@ -118,18 +130,29 @@ pub fn start() {
                     let (intake, sender) = FileIntake::new(Wake::new(waker(&ctx)));
 
                     // In host mode the parent sends the document to edit; no sample meanwhile.
-                    let sample = app_bridge.is_none() && query().contains("sample");
+                    let sample = cfg!(not(feature = "snoopi")) && app_bridge.is_none() && query().contains("sample");
                     // A blank document is made below, once the preferences and the Normal template are in.
+                    #[cfg(not(feature = "snoopi"))]
                     let doc = if sample { wordcraft_engine::sample::sample_document() } else { wordcraft_engine::doc::Document::new() };
+                    #[cfg(feature = "snoopi")]
+                    let doc = wordcraft_engine::doc::Document::new();
                     let mut session = Session::new(doc);
                     session.system_region = region;
-                    session.normal_store = Some(std::sync::Arc::new(NormalStore));
+                    #[cfg(not(feature = "snoopi"))]
+                    let normal_store = NormalStore;
+                    #[cfg(feature = "snoopi")]
+                    let normal_store = crate::snoopi::MemoryNormal::default();
+                    session.normal_store = Some(std::sync::Arc::new(normal_store));
                     let messages = Rc::new(RefCell::new(Vec::new()));
                     let mut services = services(&host, ctx.clone(), dirty, messages.clone(), intake);
                     if let Some(bridge) = &app_bridge {
                         bridge.connect(&mut services, sender.clone());
                     }
+                    #[cfg(not(feature = "snoopi"))]
                     let requests = crate::api::install(ctx.clone());
+                    // No page command API: the queue's sending end is dropped at once.
+                    #[cfg(feature = "snoopi")]
+                    let requests = std::sync::mpsc::channel().1;
                     let mut app =
                         WordApp::new(session, services).with_host(host).with_settings(settings.clone()).with_control(ControlChannel::new(requests));
                     app.autosave = false;
@@ -366,14 +389,19 @@ fn listen_for_pasted_pictures(late: LateOffers) -> Result<(), String> {
 
 /// `dirty` is the flag the `beforeunload` guard reads ([`guard_unload`]).
 fn services(host: &Host, ctx: egui::Context, dirty: Rc<Cell<bool>>, messages: Rc<RefCell<Vec<String>>>, intake: FileIntake) -> Services {
-    let font_ctx = ctx;
-    let font_messages = messages;
+    #[cfg(not(feature = "snoopi"))]
+    let (font_ctx, font_messages) = (ctx, messages);
+    #[cfg(feature = "snoopi")]
+    let _ = (ctx, messages);
     Services {
         print: Some(Spool::new(host.jobs_shared().clone())),
         intake: Some(intake),
         on_dirty: Some(Box::new(move |d| dirty.set(d))),
+        #[cfg(not(feature = "snoopi"))]
         store_font: Some(Box::new(font_store::store)),
+        #[cfg(not(feature = "snoopi"))]
         forget_font: Some(Box::new(font_store::forget)),
+        #[cfg(not(feature = "snoopi"))]
         load_system_fonts: Some(Box::new(move |preferred| {
             load_system_fonts(font_ctx.clone(), font_messages.clone(), preferred);
         })),
@@ -382,15 +410,18 @@ fn services(host: &Host, ctx: egui::Context, dirty: Rc<Cell<bool>>, messages: Rc
 }
 
 /// Most failed local fonts named (index and reason) in the one summary warning.
+#[cfg(not(feature = "snoopi"))]
 const MAX_SKIPPED_FONT_EXAMPLES: usize = 3;
 
 /// Local fonts skipped because reading them failed: a count and a few examples, logged once.
+#[cfg(not(feature = "snoopi"))]
 #[derive(Default)]
 struct SkippedFonts {
     count: usize,
     examples: Vec<String>,
 }
 
+#[cfg(not(feature = "snoopi"))]
 impl SkippedFonts {
     fn record(&mut self, index: u32, reason: &str) {
         self.count += 1;
@@ -408,6 +439,7 @@ impl SkippedFonts {
 
 /// Query the browser's Local Font Access API (`window.queryLocalFonts()`) and install the faces
 /// into the global font database, as far as [`crate::font_order::FontBudget`] lets it.
+#[cfg(not(feature = "snoopi"))]
 fn load_system_fonts(ctx: egui::Context, messages: Rc<RefCell<Vec<String>>>, preferred: BTreeSet<String>) {
     wasm_bindgen_futures::spawn_local(async move {
         let Some(window) = web_sys::window() else {
@@ -557,17 +589,21 @@ fn guard_unload(dirty: Rc<Cell<bool>>, files: Arc<BrowserFiles>) -> Result<(), S
     Ok(())
 }
 
+#[cfg(not(feature = "snoopi"))]
 fn local_storage() -> Option<web_sys::Storage> {
     web_sys::window()?.local_storage().ok()?
 }
 
 /// The `localStorage` key of the Normal template (#4237): the `Normal.dotx` bytes, base64.
+#[cfg(not(feature = "snoopi"))]
 const NORMAL_KEY: &str = "wordcraft.normal";
 
 /// The Normal template in `localStorage` under [`NORMAL_KEY`], apart from the preferences so a
 /// damaged or oversized template never costs them. `localStorage` writes a value whole.
+#[cfg(not(feature = "snoopi"))]
 struct NormalStore;
 
+#[cfg(not(feature = "snoopi"))]
 impl wordcraft_engine::normal_template::NormalStore for NormalStore {
     fn load(&self) -> Result<Option<Vec<u8>>, String> {
         let Some(store) = local_storage() else { return Ok(None) };

@@ -13,6 +13,9 @@ use crate::{colors, paste_picture};
 /// The document's own save stamps: zoom, last-modified-by, created, modified and revision.
 type SaveStamps = (Option<wordcraft_doc::Zoom>, String, String, String, u32);
 
+/// The community command's id. The sealed build (SNOOPI.md) has no community link, and no such name in its binary.
+pub(crate) const COMMUNITY: &str = if cfg!(feature = "snoopi") { "ui.community" } else { "ui.discord" };
+
 impl WordApp {
     /// Runs a command from a pointer gesture without automatically scrolling to the caret.
     /// Table and ruler gestures and picture or shape selection use this when the pointer
@@ -1241,8 +1244,11 @@ impl WordApp {
                         .into(),
                 ));
             }
-            "ui.discord" => {
-                self.canvas.open_url = Some("https://discord.gg/artcraft".into());
+            COMMUNITY => {
+                #[cfg(not(feature = "snoopi"))]
+                {
+                    self.canvas.open_url = Some("https://discord.gg/artcraft".into());
+                }
                 json!({})
             }
             "ui.caretAnimation" => {
@@ -1677,7 +1683,7 @@ pub(crate) fn works_without_document(id: &str) -> bool {
             | "ui.printCancel"
             | "ui.fileBrowser"
             | "ui.makeDefaultApp"
-            | "ui.discord"
+            | COMMUNITY
             | "ui.caretAnimation"
             | "ui.startScreen"
             | "ui.citations.provider"

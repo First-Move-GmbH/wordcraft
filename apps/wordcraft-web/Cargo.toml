@@ -13,6 +13,10 @@ workspace = true
 name = "wordcraft-web"
 path = "src/main.rs"
 
+[features]
+# Sealed editor for Snoopi (SNOOPI.md): no external links, downloads or browser storage.
+snoopi = ["wordcraft-ui-egui/snoopi"]
+
 [dependencies]
 wordcraft-engine = { workspace = true }
 wordcraft-ui-egui = { workspace = true }

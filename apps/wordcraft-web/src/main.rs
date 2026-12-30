@@ -18,17 +18,19 @@
 
 #[cfg(any(target_arch = "wasm32", test))]
 mod copy_formats;
-#[cfg(any(target_arch = "wasm32", test))]
+#[cfg(any(test, all(target_arch = "wasm32", not(feature = "snoopi"))))]
 mod font_order;
 #[cfg(any(target_arch = "wasm32", test))]
 mod prefs;
 
-#[cfg(target_arch = "wasm32")]
+#[cfg(all(target_arch = "wasm32", not(feature = "snoopi")))]
 mod api;
 #[cfg(target_arch = "wasm32")]
 mod host;
-#[cfg(any(target_arch = "wasm32", test))]
+#[cfg(any(test, all(target_arch = "wasm32", not(feature = "snoopi"))))]
 mod page_params;
+#[cfg(all(target_arch = "wasm32", feature = "snoopi"))]
+mod snoopi;
 #[cfg(target_arch = "wasm32")]
 mod web;
 
