@@ -89,7 +89,9 @@ pub fn start() {
 
                     // The browser's locale picks the new document's paper, the units and the
                     // decimal separator (#838).
-                    let region = wordcraft_ui_egui::i18n::system_region();
+                    // The sealed build is for German offices, whatever the browser says: A4, centimetres, decimal comma.
+                    let region =
+                        if cfg!(feature = "snoopi") { wordcraft_engine::Region::from_tag("de-DE") } else { wordcraft_ui_egui::i18n::system_region() };
 
                     // The stored interface language picks the fonts' script coverage, so the settings open first.
                     #[cfg(not(feature = "snoopi"))]
@@ -178,7 +180,21 @@ pub fn start() {
                         crate::host::Bridge::set_author(&mut app, &name);
                         author = crate::prefs::HostAuthor::new(&app.session.author, &own);
                     }
-                    Ok(Box::new(WebShell { app, sender, messages, settings, author }))
+                    #[cfg(feature = "snoopi")]
+                    crate::snoopi::leave_on_f6();
+                    #[cfg(feature = "snoopi")]
+                    let save_requested = crate::snoopi::listen_for_save_requests(cc.egui_ctx.clone());
+                    Ok(Box::new(WebShell {
+                        app,
+                        sender,
+                        messages,
+                        settings,
+                        author,
+                        #[cfg(feature = "snoopi")]
+                        save_requested,
+                        #[cfg(feature = "snoopi")]
+                        answer_dirty: false,
+                    }))
                 }),
             )
             .await;
@@ -292,6 +308,12 @@ struct WebShell {
     settings: SharedSettings<Prefs>,
     /// Set when a host page named the user: its name is not kept in the stored preferences.
     author: Option<crate::prefs::HostAuthor>,
+    /// Set by the host page's `wordcraft:request-save`.
+    #[cfg(feature = "snoopi")]
+    save_requested: Rc<Cell<bool>>,
+    /// A requested save also answers with `wordcraft:dirty`, changed or not.
+    #[cfg(feature = "snoopi")]
+    answer_dirty: bool,
 }
 
 impl eframe::App for WebShell {
@@ -306,7 +328,19 @@ impl eframe::App for WebShell {
         if COPY_FAILED.replace(false) {
             self.app.status(wordcraft_ui_egui::i18n::t("Couldn't copy to the clipboard. Try again; after a Cut, undo it first.").to_string());
         }
+        #[cfg(feature = "snoopi")]
+        if self.save_requested.replace(false) {
+            match self.app.run("file.save", serde_json::json!({})) {
+                Ok(_) => self.answer_dirty = true,
+                Err(e) => self.app.status(e),
+            }
+        }
         self.app.logic(ctx);
+        // The bridge reports only changes, so a save of an unchanged document would answer with no state.
+        #[cfg(feature = "snoopi")]
+        if std::mem::take(&mut self.answer_dirty) && !crate::host::dirty() {
+            crate::snoopi::post_to_parent("wordcraft:dirty", "dirty", false);
+        }
         if let Some(author) = &self.author {
             author.keep_own_author(&self.settings);
         }

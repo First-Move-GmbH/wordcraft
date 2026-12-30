@@ -1,6 +1,7 @@
 mod comment_anchors;
 mod comment_ids;
 mod content_controls;
+mod contract_fields;
 mod date_fields;
 mod drop_cap;
 mod empty_paragraph_merge;

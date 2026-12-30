@@ -1,0 +1,84 @@
+# Proposed --allow-host list for check-editor-bundle-isolation.mjs, with the evidence. One host per line.
+# Every line is a review item (SNOOPI.md).
+
+# XML/XMP/ODF/OOXML namespace URIs written into or read from documents
+ns.adobe.com
+purl.oclc.org
+openoffice.org
+www.aiim.org
+www.npes.org
+
+# Licence and provenance texts of the embedded dictionaries, hyphenation patterns and fonts (must ship with them)
+www.ascendercorp.com
+scripts.sil.org
+wordlist.aspell.net
+proofingtoolgui.org
+www.english-corpora.org
+opensource.org
+repo.or.cz
+www.hyphenation.org
+www.latex-project.org
+
+# Links inside messages and shader comments of third-party crates (egui, wgpu, naga, krilla, eframe); never opened
+github.com
+developer.mozilla.org
+www.shadertoy.com
+blog.demofox.org
+
+# Text written into exported files: LaTeX header comment (craft-latex); Zotero field placeholder
+getartcraft.com
+www.zotero.org
+
+# Not hosts: strings that happen to lie next to "https://" in the data segment
+typepage
+https
+g
+
+# Fragments of the Brotli static dictionary (RFC 7932, two copies from brotli-decompressor, used for
+# WOFF2 fonts and compressed locale data); they lie in the two blocks that hold its word 'dictionary'+'perception'.
+dictionaryperceptionrevolutionfoundationpx
+mathematicsmargin-top
+descriptionrelatively
+applicationslink
+navigation
+px
+www.years
+interested
+familiar
+was
+ain
+whether
+interpreted
+addeventlistenerresponsible
+according
+www.interpretation
+s
+html4
+style
+staticsuggested
+www.a
+an
+www.recent
+in
+www
+cript
+www.wencodeuricomponent
+encoding
+www.icon
+imenglish
+i
+site
+www.hortcut
+iparticipation
+xt
+link
+www.text-decoration
+option
+w
+www.style
+www.css
+ator
+www.language
+www-
+ua-compatible
+www.c

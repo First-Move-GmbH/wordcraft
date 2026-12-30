@@ -62,6 +62,17 @@ thread_local! {
     static BRIDGE: RefCell<Option<Bridge>> = const { RefCell::new(None) };
 }
 
+/// The unsaved-changes state last told to the host.
+#[cfg(feature = "snoopi")]
+pub fn dirty() -> bool {
+    DIRTY.get()
+}
+
+#[cfg(feature = "snoopi")]
+thread_local! {
+    static DIRTY: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
 #[derive(Clone)]
 pub struct Bridge {
     host: Rc<Host>,
@@ -82,7 +93,11 @@ impl Bridge {
         BRIDGE.with(|b| *b.borrow_mut() = Some(self.clone()));
         // The crate does not repeat a state it already reported.
         let host = self.host.clone();
-        services.on_dirty = Some(Box::new(move |dirty: bool| host.post_dirty(dirty)));
+        services.on_dirty = Some(Box::new(move |dirty: bool| {
+            #[cfg(feature = "snoopi")]
+            DIRTY.set(dirty);
+            host.post_dirty(dirty);
+        }));
     }
 
     /// `?author=`: the host's name for the user signs comments and tracked changes.

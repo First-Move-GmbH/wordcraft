@@ -47,7 +47,19 @@ const REQUIRED_SCRIPTS: &[&str] = &["Jpan", "Hans"];
 fn craft_fonts(dir: &std::path::Path) -> Result<(String, Vec<String>), String> {
     let manifest = dir.join("fonts/manifest.txt");
     println!("cargo::rerun-if-changed={}", manifest.display());
-    let text = std::fs::read_to_string(&manifest).map_err(|e| format!("{}: {e}", manifest.display()))?;
+    let mut text = std::fs::read_to_string(&manifest).map_err(|e| format!("{}: {e}", manifest.display()))?;
+    // The Snoopi web build can't use installed fonts, so it carries the metric-compatible clones of
+    // Calibri (Carlito), Arial and Times New Roman (Liberation), which craft-fonts lists apart.
+    let snoopi = std::env::var_os("CARGO_FEATURE_SNOOPI").is_some();
+    if snoopi {
+        let latin = dir.join("fonts/latin-manifest.txt");
+        println!("cargo::rerun-if-changed={}", latin.display());
+        let lines = std::fs::read_to_string(&latin).map_err(|e| format!("{}: {e}", latin.display()))?;
+        for line in lines.lines().filter(|l| ["Carlito |", "Liberation Sans |", "Liberation Serif |"].iter().any(|f| l.starts_with(f))) {
+            text.push('\n');
+            text.push_str(line);
+        }
+    }
     let wasm = std::env::var("CARGO_CFG_TARGET_ARCH").is_ok_and(|a| a == "wasm32");
     let mut out = String::new();
     let mut covered = Vec::new();
@@ -58,7 +70,7 @@ fn craft_fonts(dir: &std::path::Path) -> Result<(String, Vec<String>), String> {
         };
         // Arabic interface faces are small, so the web build keeps them too.
         let small_ui_face = scripts.split(',').any(|s| matches!(s.trim(), "Arab" | "Geor"));
-        if wasm && !small_ui_face {
+        if wasm && !small_ui_face && !(snoopi && (*family == "Carlito" || family.starts_with("Liberation"))) {
             continue;
         }
         let path = dir.join(file).canonicalize().map_err(|e| format!("{file}: {e}"))?;

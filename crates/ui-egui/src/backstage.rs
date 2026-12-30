@@ -222,7 +222,7 @@ pub(crate) fn show(ui: &mut Ui, cx: &mut BodyCx<'_>, app: &mut WordApp) {
     if choice.about.get() {
         let _ = crate::dialogs::open(app, "about", &json!({}));
     }
-    if choice.discord.get() {
+    if cfg!(not(feature = "snoopi")) && choice.discord.get() {
         let _ = app.run("ui.discord", json!({}));
     }
 }

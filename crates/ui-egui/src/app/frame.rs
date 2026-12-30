@@ -241,7 +241,11 @@ impl WordApp {
         }
         self.refocus_after_chrome_click(ctx, regions);
         if let Some(url) = self.canvas.open_url.take() {
-            open_in_new_tab(ctx, url);
+            if cfg!(feature = "snoopi") {
+                self.status("Links werden in diesem Editor nicht geöffnet.".to_string());
+            } else {
+                open_in_new_tab(ctx, url);
+            }
         }
     }
 }
