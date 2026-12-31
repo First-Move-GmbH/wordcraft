@@ -105,6 +105,11 @@ fn about_text(identity: crate::os_window::LaunchIdentity, commit: Option<&str>) 
 
 fn about_info_for(identity: crate::os_window::LaunchIdentity, commit: Option<&str>) -> AboutInfo {
     let (name, blurb, version) = about_text(identity, commit);
+    // A modified version says so and names what it is based on (docs/brand/LICENSE-brand.txt).
+    #[cfg(feature = "snoopi")]
+    let blurb = blurb
+        .split_once('\n')
+        .map_or(blurb.clone(), |(first, _)| format!("{first}\nFür Snoopi veränderte Fassung, basiert auf WordCraft vom ArtCraft-Team."));
     #[cfg(feature = "snoopi")]
     return AboutInfo::new(name, blurb, version)
         .built_with(tl!("MIT OR Apache-2.0. Copyright (c) 2026 ArtCraft Team and the WordCraft contributors.").to_string());
